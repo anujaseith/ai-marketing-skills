@@ -38,11 +38,11 @@ When invoked:
 
 4. On confirmation, publish using the post ID:
    ```
-   node <REPO_PATH>/scripts/linkedin-post.js --id <uuid>
+   node <REPO_PATH>/skills/linkedin-post/linkedin-post.js --id <uuid>
    ```
    Or publish the next approved post:
    ```
-   node <REPO_PATH>/scripts/linkedin-post.js --next
+   node <REPO_PATH>/skills/linkedin-post/linkedin-post.js --next
    ```
 
 5. Report result:

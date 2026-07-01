@@ -45,7 +45,14 @@ Tokens typically expire after 60 days. When publishing starts failing with a 401
    ```
    Fill in every section — the `linkedin-create-post` skill will refuse to generate posts without it.
 
-4. Install the skills. Copy (or symlink) both folders from `skills/` — `linkedin-create-post/` and `linkedin-post/` — into your Claude Code skills directory (`~/.claude/skills/`), then open each `SKILL.md` and replace every `<REPO_PATH>` placeholder with the absolute path where you cloned this repo.
+4. Install the skills. **Symlink** (don't copy) both folders from `skills/` — `linkedin-create-post/` and `linkedin-post/` — into your Claude Code skills directory:
+   ```
+   ln -s "$(pwd)/skills/linkedin-create-post" ~/.claude/skills/linkedin-create-post
+   ln -s "$(pwd)/skills/linkedin-post" ~/.claude/skills/linkedin-post
+   ```
+   Symlinking matters here: each skill's script requires the shared `scripts/linkedin-queue.js` via a relative path, which only resolves correctly if the file stays inside the cloned repo. A plain copy would break that reference.
+
+   Then open each `SKILL.md` and replace every `<REPO_PATH>` placeholder with the absolute path where you cloned this repo.
 
 ## Usage
 
@@ -67,13 +74,15 @@ You can also drive the scripts directly:
 
 ```
 node scripts/linkedin-queue.js list
-node scripts/linkedin-post.js --next
+node skills/linkedin-create-post/linkedin-create-post.js --topic "..." --type tactical --content "..."
+node skills/linkedin-post/linkedin-post.js --next
 ```
 
 ## How it works
 
+- Each skill lives in its own folder (`skills/linkedin-create-post/`, `skills/linkedin-post/`) with its own `SKILL.md` and its own script, so either can be installed independently.
+- Both scripts share one queue module, `scripts/linkedin-queue.js`, via a direct `require` — no shell subprocess is used for reading or writing the queue, which avoids passing user-authored content through a shell command.
 - Drafts are stored in `scripts/.linkedin_queue.json` (git-ignored) with a status (`approved` / `published`), so you always review before anything goes live.
-- `linkedin-create-post.js` and `linkedin-queue.js` share logic via a direct module import — no shell subprocess is used for adding posts, which avoids passing user-authored content through a shell command.
 - `linkedin-post.js` posts to LinkedIn's `/v2/ugcPosts` endpoint and marks the queue entry as published on success.
 
 ## What's not included

@@ -7,7 +7,7 @@
  *   node linkedin-create-post.js --topic "..." --type "tactical" --content "..."
  */
 
-const { addPost } = require('./linkedin-queue.js');
+const { addPost } = require('../../scripts/linkedin-queue.js');
 
 const args = process.argv.slice(2);
 const get = (flag) => {
@@ -36,7 +36,7 @@ try {
   console.log('--- POST PREVIEW ---');
   console.log(content);
   console.log('--------------------');
-  console.log('\nTo view full queue: node linkedin-queue.js list');
+  console.log('\nTo view full queue: node ../../scripts/linkedin-queue.js list');
   console.log('To publish a post:  use the linkedin-post skill');
 } catch (err) {
   console.error('Error adding to queue:', err.message);

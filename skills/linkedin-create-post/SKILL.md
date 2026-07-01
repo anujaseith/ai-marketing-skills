@@ -110,7 +110,7 @@ If any answer is no, rewrite before showing.
 
 Once the user approves, run:
 ```
-node <REPO_PATH>/scripts/linkedin-create-post.js \
+node <REPO_PATH>/skills/linkedin-create-post/linkedin-create-post.js \
   --topic "<topic>" \
   --type "<content-type>" \
   --content "<final approved post text including hashtags>"

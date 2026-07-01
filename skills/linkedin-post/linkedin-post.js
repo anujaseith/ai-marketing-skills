@@ -12,9 +12,10 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const { listQueue, updatePost } = require('../../scripts/linkedin-queue.js');
 
-// Load .env
-const envFile = path.join(__dirname, '.env');
+// Load .env (shared credentials live next to linkedin-queue.js)
+const envFile = path.join(__dirname, '../../scripts/.env');
 if (fs.existsSync(envFile)) {
   fs.readFileSync(envFile, 'utf8').split('\n').forEach(line => {
     const [key, ...val] = line.split('=');
@@ -24,7 +25,6 @@ if (fs.existsSync(envFile)) {
 
 const TOKEN = process.env.LINKEDIN_ACCESS_TOKEN;
 const AUTHOR_URN = process.env.LINKEDIN_MEMBER_URN;
-const QUEUE_FILE = path.join(__dirname, '.linkedin_queue.json');
 
 const args = process.argv.slice(2);
 const hasFlag = (f) => args.includes(f);
@@ -34,34 +34,26 @@ const get = (flag) => {
 };
 
 if (!TOKEN || !AUTHOR_URN) {
-  console.error('Error: LINKEDIN_ACCESS_TOKEN and LINKEDIN_MEMBER_URN must be set in .env');
+  console.error('Error: LINKEDIN_ACCESS_TOKEN and LINKEDIN_MEMBER_URN must be set in scripts/.env');
   process.exit(1);
 }
 
-function loadQueue() {
-  if (!fs.existsSync(QUEUE_FILE)) return [];
-  return JSON.parse(fs.readFileSync(QUEUE_FILE, 'utf8'));
-}
-
-function saveQueue(queue) {
-  fs.writeFileSync(QUEUE_FILE, JSON.stringify(queue, null, 2));
-}
-
-// Resolve post content and queue index
+// Resolve post content and queue post ID
 let postText = get('--text');
-let queueIdx = -1;
+let publishedId = null;
 
 if (!postText) {
-  const queue = loadQueue();
+  const queue = listQueue();
   const id = get('--id');
+  let target = null;
 
   if (id) {
-    queueIdx = queue.findIndex(p => p.id === id);
+    target = queue.find(p => p.id === id);
   } else if (hasFlag('--next')) {
-    queueIdx = queue.findIndex(p => p.status === 'approved');
+    target = queue.find(p => p.status === 'approved');
   }
 
-  if (queueIdx === -1 && !postText) {
+  if (!target) {
     // Show queue and exit
     const pending = queue.filter(p => p.status === 'approved');
     if (pending.length === 0) {
@@ -79,8 +71,8 @@ if (!postText) {
     process.exit(0);
   }
 
-  const queue2 = loadQueue();
-  postText = queue2[queueIdx].content;
+  publishedId = target.id;
+  postText = target.content;
   console.log('\n--- PUBLISHING POST ---');
   console.log(postText);
   console.log('-----------------------\n');
@@ -139,11 +131,8 @@ function postToLinkedIn(data) {
       console.log(`  View at: https://www.linkedin.com/feed/`);
 
       // Update queue status
-      if (queueIdx !== -1) {
-        const queue = loadQueue();
-        queue[queueIdx].status = 'published';
-        queue[queueIdx].postId = postId;
-        saveQueue(queue);
+      if (publishedId) {
+        updatePost(publishedId, { status: 'published', postId });
         console.log('  Queue updated — post marked as published.');
       }
     } else {
