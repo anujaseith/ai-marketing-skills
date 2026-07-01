@@ -1,7 +1,5 @@
 .env
-scripts/.env
 .linkedin_queue.json
-scripts/.linkedin_queue.json
 brand-voice.md
 node_modules/
 .DS_Store

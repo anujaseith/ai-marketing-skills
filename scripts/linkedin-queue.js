@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * linkedin-queue.js
- * Utility for managing the LinkedIn post queue.
+ * Standalone CLI utility for inspecting/managing the shared post queue.
+ * Not required by either skill — they each resolve the queue path
+ * independently using the same convention (see resolveQueuePath below).
  *
  * CLI usage:
  *   node linkedin-queue.js list                  — list all queued posts
@@ -9,15 +11,31 @@
  *   node linkedin-queue.js remove --id <uuid>
  *   node linkedin-queue.js update --id <uuid> --status scheduled --scheduledTime <iso>
  *   node linkedin-queue.js get --id <uuid>
- *
- * Can also be required as a module (addPost, listQueue, getPost, removePost, updatePost).
  */
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const crypto = require('crypto');
 
-const QUEUE_FILE = path.join(__dirname, '.linkedin_queue.json');
+const DATA_DIR = path.join(os.homedir(), '.ai-marketing-skills');
+
+// Load .env for LINKEDIN_QUEUE_PATH override
+const envFile = path.join(DATA_DIR, '.env');
+if (fs.existsSync(envFile)) {
+  fs.readFileSync(envFile, 'utf8').split('\n').forEach(line => {
+    const [key, ...val] = line.split('=');
+    if (key && val.length) process.env[key.trim()] = val.join('=').trim();
+  });
+}
+
+function resolveQueuePath() {
+  const override = process.env.LINKEDIN_QUEUE_PATH;
+  if (!override) return path.join(DATA_DIR, '.linkedin_queue.json');
+  return override.startsWith('~') ? path.join(os.homedir(), override.slice(1)) : override;
+}
+
+const QUEUE_FILE = resolveQueuePath();
 
 function loadQueue() {
   if (!fs.existsSync(QUEUE_FILE)) return [];
@@ -29,6 +47,7 @@ function loadQueue() {
 }
 
 function saveQueue(queue) {
+  fs.mkdirSync(path.dirname(QUEUE_FILE), { recursive: true });
   fs.writeFileSync(QUEUE_FILE, JSON.stringify(queue, null, 2));
 }
 
@@ -51,131 +70,96 @@ function printQueue(queue) {
   });
 }
 
-// --- Programmatic API (used by linkedin-create-post.js and other scripts) ---
+const args = process.argv.slice(2);
+const command = args[0];
+const get = (flag) => {
+  const i = args.indexOf(flag);
+  return i !== -1 ? args[i + 1] : null;
+};
 
-function addPost({ topic, content, type }) {
-  if (!content) throw new Error('content is required');
+const queue = loadQueue();
 
-  const queue = loadQueue();
-  const post = {
-    id: crypto.randomUUID(),
-    topic: topic || 'Untitled',
-    content,
-    type: type || 'thought-leadership',
-    status: 'approved',
-    hasImage: false,
-    createdAt: new Date().toISOString(),
-    scheduledTime: null,
-    postId: null,
-  };
+switch (command) {
+  case 'list': {
+    printQueue(queue);
+    break;
+  }
 
-  queue.push(post);
-  saveQueue(queue);
-  return post;
-}
+  case 'add': {
+    const topic = get('--topic') || 'Untitled';
+    const content = get('--content');
+    const type = get('--type') || 'thought-leadership';
 
-function listQueue() {
-  return loadQueue();
-}
-
-function getPost(id) {
-  return loadQueue().find(p => p.id === id) || null;
-}
-
-function removePost(id) {
-  const queue = loadQueue();
-  const idx = queue.findIndex(p => p.id === id);
-  if (idx === -1) return false;
-  queue.splice(idx, 1);
-  saveQueue(queue);
-  return true;
-}
-
-function updatePost(id, { status, scheduledTime, postId } = {}) {
-  const queue = loadQueue();
-  const idx = queue.findIndex(p => p.id === id);
-  if (idx === -1) return null;
-
-  if (status) queue[idx].status = status;
-  if (scheduledTime) queue[idx].scheduledTime = scheduledTime;
-  if (postId) queue[idx].postId = postId;
-
-  saveQueue(queue);
-  return queue[idx];
-}
-
-module.exports = { addPost, listQueue, getPost, removePost, updatePost, QUEUE_FILE };
-
-// --- CLI entry point ---
-
-if (require.main === module) {
-  const args = process.argv.slice(2);
-  const command = args[0];
-  const get = (flag) => {
-    const i = args.indexOf(flag);
-    return i !== -1 ? args[i + 1] : null;
-  };
-
-  switch (command) {
-    case 'list': {
-      printQueue(loadQueue());
-      break;
+    if (!content) {
+      console.error('Error: --content is required');
+      process.exit(1);
     }
 
-    case 'add': {
-      try {
-        const post = addPost({
-          topic: get('--topic'),
-          content: get('--content'),
-          type: get('--type'),
-        });
-        const pendingCount = loadQueue().filter(p => p.status !== 'published').length;
-        console.log(`\n✓ Post added to queue (ID: ${post.id})`);
-        console.log(`  Queue now has ${pendingCount} pending post(s).`);
-      } catch (err) {
-        console.error(`Error: ${err.message}`);
-        process.exit(1);
-      }
-      break;
-    }
+    const post = {
+      id: crypto.randomUUID(),
+      topic,
+      content,
+      type,
+      status: 'approved',
+      hasImage: false,
+      createdAt: new Date().toISOString(),
+      scheduledTime: null,
+      postId: null,
+    };
 
-    case 'get': {
-      const post = getPost(get('--id'));
-      if (!post) {
-        console.error(`Error: Post with ID ${get('--id')} not found.`);
-        process.exit(1);
-      }
-      console.log(JSON.stringify(post, null, 2));
-      break;
-    }
+    queue.push(post);
+    saveQueue(queue);
 
-    case 'remove': {
-      const id = get('--id');
-      if (!removePost(id)) {
-        console.error(`Error: Post with ID ${id} not found.`);
-        process.exit(1);
-      }
-      console.log(`✓ Post ${id} removed from queue.`);
-      break;
-    }
+    console.log(`\n✓ Post added to queue (ID: ${post.id})`);
+    console.log(`  Queue now has ${queue.filter(p => p.status !== 'published').length} pending post(s).`);
+    break;
+  }
 
-    case 'update': {
-      const id = get('--id');
-      const updated = updatePost(id, {
-        status: get('--status'),
-        scheduledTime: get('--scheduledTime'),
-        postId: get('--postId'),
-      });
-      if (!updated) {
-        console.error(`Error: Post with ID ${id} not found.`);
-        process.exit(1);
-      }
-      console.log(`✓ Post ${id} updated.`);
-      break;
+  case 'get': {
+    const id = get('--id');
+    const post = queue.find(p => p.id === id);
+    if (!post) {
+      console.error(`Error: Post with ID ${id} not found.`);
+      process.exit(1);
     }
+    console.log(JSON.stringify(post, null, 2));
+    break;
+  }
 
-    default: {
-      printQueue(loadQueue());
+  case 'remove': {
+    const id = get('--id');
+    const idx = queue.findIndex(p => p.id === id);
+    if (idx === -1) {
+      console.error(`Error: Post with ID ${id} not found.`);
+      process.exit(1);
     }
+    queue.splice(idx, 1);
+    saveQueue(queue);
+    console.log(`✓ Post ${id} removed from queue.`);
+    break;
+  }
+
+  case 'update': {
+    const id = get('--id');
+    const idx = queue.findIndex(p => p.id === id);
+    if (idx === -1) {
+      console.error(`Error: Post with ID ${id} not found.`);
+      process.exit(1);
+    }
+    const status = get('--status');
+    const scheduledTime = get('--scheduledTime');
+    const postId = get('--postId');
+
+    if (status) queue[idx].status = status;
+    if (scheduledTime) queue[idx].scheduledTime = scheduledTime;
+    if (postId) queue[idx].postId = postId;
+
+    saveQueue(queue);
+    console.log(`✓ Post ${id} updated.`);
+    break;
+  }
+
+  default: {
+    printQueue(queue);
   }
 }

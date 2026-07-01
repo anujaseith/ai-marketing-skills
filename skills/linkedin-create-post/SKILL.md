@@ -7,9 +7,7 @@ Generate on-brand LinkedIn post drafts and add them to the queue for review befo
 
 ## Setup
 
-Replace `<REPO_PATH>` below with the absolute path where you cloned this repo (e.g. `/Users/you/ai-marketing-skills`).
-
-Before first use, copy `brand-voice-template.md` to `<REPO_PATH>/brand-voice.md` and fill it in with your own voice, beliefs, hard rules, and CTA platform. This skill will not produce on-brand output without it.
+Skill data (credentials, brand voice, queue) lives in `~/.ai-marketing-skills/`, not inside this skill folder — see the repo README for setup. Before first use, copy `brand-voice-template.md` to `~/.ai-marketing-skills/brand-voice.md` and fill it in with your own voice, beliefs, hard rules, and CTA platform. This skill will not produce on-brand output without it.
 
 ## Usage
 
@@ -71,9 +69,9 @@ The exact CTA wording and which platform to point to should come from the user's
 
 ## Step 4 — Apply Brand Voice (always)
 
-Read `<REPO_PATH>/brand-voice.md` before generating. This file defines the user's voice, core beliefs, sentence rhythm, post structure preferences, and hard rules (banned phrases, hashtag limits, length limits). Apply it exactly — do not fall back on generic marketing copywriting patterns.
+Read `~/.ai-marketing-skills/brand-voice.md` before generating. This file defines the user's voice, core beliefs, sentence rhythm, post structure preferences, and hard rules (banned phrases, hashtag limits, length limits). Apply it exactly — do not fall back on generic marketing copywriting patterns.
 
-If `brand-voice.md` doesn't exist yet, stop and tell the user to create it from `brand-voice-template.md` first.
+If that file doesn't exist yet, stop and tell the user to create it from `brand-voice-template.md` (in the repo) first.
 
 **Post structure (default, override if brand-voice.md says otherwise):**
 1. Hook — a tension, observation, or direct claim. Must earn the "see more" click.
@@ -110,7 +108,7 @@ If any answer is no, rewrite before showing.
 
 Once the user approves, run:
 ```
-node <REPO_PATH>/skills/linkedin-create-post/linkedin-create-post.js \
+node ~/.claude/skills/linkedin-create-post/linkedin-create-post.js \
   --topic "<topic>" \
   --type "<content-type>" \
   --content "<final approved post text including hashtags>"

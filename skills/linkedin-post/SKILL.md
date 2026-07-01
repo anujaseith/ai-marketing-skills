@@ -7,7 +7,7 @@ View the post queue and publish a post to LinkedIn.
 
 ## Setup
 
-Replace `<REPO_PATH>` below with the absolute path where you cloned this repo (e.g. `/Users/you/ai-marketing-skills`).
+Skill data (credentials, queue) lives in `~/.ai-marketing-skills/`, not inside this skill folder — see the repo README for setup.
 
 ## Usage
 
@@ -27,9 +27,9 @@ Replace `<REPO_PATH>` below with the absolute path where you cloned this repo (e
 
 When invoked:
 
-1. Run the queue list command to show pending posts:
+1. Run the script with no arguments to list pending posts:
    ```
-   node <REPO_PATH>/scripts/linkedin-queue.js list
+   node ~/.claude/skills/linkedin-post/linkedin-post.js
    ```
 
 2. Show the queue to the user and ask: "Which post would you like to publish?"
@@ -38,11 +38,11 @@ When invoked:
 
 4. On confirmation, publish using the post ID:
    ```
-   node <REPO_PATH>/skills/linkedin-post/linkedin-post.js --id <uuid>
+   node ~/.claude/skills/linkedin-post/linkedin-post.js --id <uuid>
    ```
    Or publish the next approved post:
    ```
-   node <REPO_PATH>/skills/linkedin-post/linkedin-post.js --next
+   node ~/.claude/skills/linkedin-post/linkedin-post.js --next
    ```
 
 5. Report result:
@@ -55,7 +55,7 @@ When invoked:
 
 ## Notes
 
-- Credentials: `<REPO_PATH>/scripts/.env` (see `.env.example` — never commit this file)
+- Credentials: `~/.ai-marketing-skills/.env` (see the repo's `.env.example` — never commit this file)
 - LinkedIn access tokens typically expire every 60 days — a 401 error means you need to generate a new one and update `.env`
 - API endpoint: `/v2/ugcPosts`. Some accounts don't have access to the newer versioned `/rest/posts` API — if you hit permission errors there, `/v2/ugcPosts` is the reliable fallback.
-- Queue file: `<REPO_PATH>/scripts/.linkedin_queue.json` (auto-created, never commit this file)
+- Queue file: `~/.ai-marketing-skills/.linkedin_queue.json` (auto-created, path overridable via `LINKEDIN_QUEUE_PATH` in `.env`)

@@ -4,24 +4,39 @@
  * Publishes a post from the queue or directly via text.
  *
  * Usage:
+ *   node linkedin-post.js                     # list approved posts in queue
  *   node linkedin-post.js --id <uuid>         # publish specific post from queue
  *   node linkedin-post.js --next              # publish next approved post in queue
  *   node linkedin-post.js --text "..."        # post text directly (bypasses queue)
+ *
+ * Self-contained: resolves the queue location the same way
+ * linkedin-create-post.js does (~/.ai-marketing-skills/.linkedin_queue.json,
+ * overridable via LINKEDIN_QUEUE_PATH in ~/.ai-marketing-skills/.env), with
+ * no shared code dependency between the two skills.
  */
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const https = require('https');
-const { listQueue, updatePost } = require('../../scripts/linkedin-queue.js');
 
-// Load .env (shared credentials live next to linkedin-queue.js)
-const envFile = path.join(__dirname, '../../scripts/.env');
+const DATA_DIR = path.join(os.homedir(), '.ai-marketing-skills');
+
+const envFile = path.join(DATA_DIR, '.env');
 if (fs.existsSync(envFile)) {
   fs.readFileSync(envFile, 'utf8').split('\n').forEach(line => {
     const [key, ...val] = line.split('=');
     if (key && val.length) process.env[key.trim()] = val.join('=').trim();
   });
 }
+
+function resolveQueuePath() {
+  const override = process.env.LINKEDIN_QUEUE_PATH;
+  if (!override) return path.join(DATA_DIR, '.linkedin_queue.json');
+  return override.startsWith('~') ? path.join(os.homedir(), override.slice(1)) : override;
+}
+
+const QUEUE_FILE = resolveQueuePath();
 
 const TOKEN = process.env.LINKEDIN_ACCESS_TOKEN;
 const AUTHOR_URN = process.env.LINKEDIN_MEMBER_URN;
@@ -34,8 +49,18 @@ const get = (flag) => {
 };
 
 if (!TOKEN || !AUTHOR_URN) {
-  console.error('Error: LINKEDIN_ACCESS_TOKEN and LINKEDIN_MEMBER_URN must be set in scripts/.env');
+  console.error('Error: LINKEDIN_ACCESS_TOKEN and LINKEDIN_MEMBER_URN must be set in ~/.ai-marketing-skills/.env');
   process.exit(1);
+}
+
+function loadQueue() {
+  if (!fs.existsSync(QUEUE_FILE)) return [];
+  return JSON.parse(fs.readFileSync(QUEUE_FILE, 'utf8'));
+}
+
+function saveQueue(queue) {
+  fs.mkdirSync(path.dirname(QUEUE_FILE), { recursive: true });
+  fs.writeFileSync(QUEUE_FILE, JSON.stringify(queue, null, 2));
 }
 
 // Resolve post content and queue post ID
@@ -43,7 +68,7 @@ let postText = get('--text');
 let publishedId = null;
 
 if (!postText) {
-  const queue = listQueue();
+  const queue = loadQueue();
   const id = get('--id');
   let target = null;
 
@@ -132,8 +157,14 @@ function postToLinkedIn(data) {
 
       // Update queue status
       if (publishedId) {
-        updatePost(publishedId, { status: 'published', postId });
-        console.log('  Queue updated — post marked as published.');
+        const queue = loadQueue();
+        const idx = queue.findIndex(p => p.id === publishedId);
+        if (idx !== -1) {
+          queue[idx].status = 'published';
+          queue[idx].postId = postId;
+          saveQueue(queue);
+          console.log('  Queue updated — post marked as published.');
+        }
       }
     } else {
       console.error(`\n✗ Failed to post (HTTP ${result.status})`);

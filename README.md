@@ -25,34 +25,30 @@ Native LinkedIn scheduling and most third-party tools either cost money, lock yo
 
 Tokens typically expire after 60 days. When publishing starts failing with a 401, generate a new token and update `.env`.
 
+All skill data (credentials, brand voice, post queue) lives in one fixed place — `~/.ai-marketing-skills/` in your home directory — separate from wherever you install the skills themselves or clone this repo. Both skills agree on this location by convention, not by referencing each other's code, so each skill folder can be copied around independently.
+
 ## Setup
 
-1. Clone this repo:
+1. Clone this repo (the location doesn't matter after setup — you won't need to keep referencing it):
    ```
    git clone <this-repo-url> ai-marketing-skills
    cd ai-marketing-skills
    ```
 
-2. Set up credentials:
+2. Set up your data directory:
    ```
-   cp .env.example scripts/.env
+   mkdir -p ~/.ai-marketing-skills
+   cp .env.example ~/.ai-marketing-skills/.env
+   cp brand-voice-template.md ~/.ai-marketing-skills/brand-voice.md
    ```
-   Fill in `LINKEDIN_ACCESS_TOKEN` and `LINKEDIN_MEMBER_URN`.
+   Fill in `LINKEDIN_ACCESS_TOKEN` and `LINKEDIN_MEMBER_URN` in `.env`. Fill in every section of `brand-voice.md` — the `linkedin-create-post` skill will refuse to generate posts without it.
 
-3. Set up your brand voice:
+3. Install the skills — plain copy, no symlinks needed:
    ```
-   cp brand-voice-template.md brand-voice.md
+   cp -r skills/linkedin-create-post ~/.claude/skills/linkedin-create-post
+   cp -r skills/linkedin-post ~/.claude/skills/linkedin-post
    ```
-   Fill in every section — the `linkedin-create-post` skill will refuse to generate posts without it.
-
-4. Install the skills. **Symlink** (don't copy) both folders from `skills/` — `linkedin-create-post/` and `linkedin-post/` — into your Claude Code skills directory:
-   ```
-   ln -s "$(pwd)/skills/linkedin-create-post" ~/.claude/skills/linkedin-create-post
-   ln -s "$(pwd)/skills/linkedin-post" ~/.claude/skills/linkedin-post
-   ```
-   Symlinking matters here: each skill's script requires the shared `scripts/linkedin-queue.js` via a relative path, which only resolves correctly if the file stays inside the cloned repo. A plain copy would break that reference.
-
-   Then open each `SKILL.md` and replace every `<REPO_PATH>` placeholder with the absolute path where you cloned this repo.
+   That's it — no placeholders to edit. Each skill's script points at `~/.ai-marketing-skills/` and is invoked from its fixed install path (`~/.claude/skills/<skill>/`), so nothing needs to be reconfigured after copying.
 
 ## Usage
 
@@ -70,19 +66,19 @@ Walks through content type, format, and drafting, then adds the approved post to
 
 Shows the queue, lets you pick a post, and publishes it to LinkedIn.
 
-You can also drive the scripts directly:
+You can also drive the scripts directly (paths below assume the copy-install above; adjust if running straight from the clone):
 
 ```
-node scripts/linkedin-queue.js list
-node skills/linkedin-create-post/linkedin-create-post.js --topic "..." --type tactical --content "..."
-node skills/linkedin-post/linkedin-post.js --next
+node scripts/linkedin-queue.js list                  # optional standalone queue inspector
+node ~/.claude/skills/linkedin-create-post/linkedin-create-post.js --topic "..." --type tactical --content "..."
+node ~/.claude/skills/linkedin-post/linkedin-post.js --next
 ```
 
 ## How it works
 
-- Each skill lives in its own folder (`skills/linkedin-create-post/`, `skills/linkedin-post/`) with its own `SKILL.md` and its own script, so either can be installed independently.
-- Both scripts share one queue module, `scripts/linkedin-queue.js`, via a direct `require` — no shell subprocess is used for reading or writing the queue, which avoids passing user-authored content through a shell command.
-- Drafts are stored in `scripts/.linkedin_queue.json` (git-ignored) with a status (`approved` / `published`), so you always review before anything goes live.
+- Each skill lives in its own folder (`skills/linkedin-create-post/`, `skills/linkedin-post/`) with its own `SKILL.md` and its own self-contained script — neither script requires the other's code, so either skill can be installed and copied independently.
+- Both skills (and the optional `scripts/linkedin-queue.js` inspector) agree on where data lives purely by convention: `~/.ai-marketing-skills/`, fixed by default and overridable per-file via `LINKEDIN_QUEUE_PATH` in `.env`. No shell subprocess is used for reading or writing the queue, which avoids passing user-authored content through a shell command.
+- Drafts are stored in `~/.ai-marketing-skills/.linkedin_queue.json` (outside the repo, never committed) with a status (`approved` / `published`), so you always review before anything goes live.
 - `linkedin-post.js` posts to LinkedIn's `/v2/ugcPosts` endpoint and marks the queue entry as published on success.
 
 ## What's not included
