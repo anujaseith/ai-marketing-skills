@@ -1,4 +1,7 @@
-# linkedin-post
+---
+name: linkedin-post
+description: Review the LinkedIn post queue and publish an approved post live via the LinkedIn API. Use when the user wants to see what's queued up, pick a draft to publish, or post something to LinkedIn now.
+---
 
 View the post queue and publish a post to LinkedIn.
 

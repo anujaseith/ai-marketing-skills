@@ -45,7 +45,7 @@ Tokens typically expire after 60 days. When publishing starts failing with a 401
    ```
    Fill in every section — the `linkedin-create-post` skill will refuse to generate posts without it.
 
-4. Install the skills. Copy (or symlink) both files from `skills/` into your Claude Code skills directory (`~/.claude/skills/`), then open each and replace every `<REPO_PATH>` placeholder with the absolute path where you cloned this repo.
+4. Install the skills. Copy (or symlink) both folders from `skills/` — `linkedin-create-post/` and `linkedin-post/` — into your Claude Code skills directory (`~/.claude/skills/`), then open each `SKILL.md` and replace every `<REPO_PATH>` placeholder with the absolute path where you cloned this repo.
 
 ## Usage
 

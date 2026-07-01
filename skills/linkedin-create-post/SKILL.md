@@ -1,4 +1,7 @@
-# linkedin-create-post
+---
+name: linkedin-create-post
+description: Generate an on-brand LinkedIn post draft and add it to a review queue. Use when the user wants to draft a new LinkedIn post from a topic, turn an article/blog post into a LinkedIn post, or batch-create several post drafts for later review.
+---
 
 Generate on-brand LinkedIn post drafts and add them to the queue for review before publishing.
 
