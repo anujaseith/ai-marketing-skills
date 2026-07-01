@@ -18,7 +18,30 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 
-const DATA_DIR = path.join(os.homedir(), '.ai-marketing-skills');
+// Resolve where skill data (.env, queue) lives, in priority:
+//   1. AI_MARKETING_SKILLS_DIR env var (explicit override)
+//   2. nearest .ai-marketing-skills/ found walking up from the current dir
+//      (keeps data project-local for a project-local install)
+//   3. ~/.ai-marketing-skills/ in the home directory (default)
+function resolveDataDir() {
+  const override = process.env.AI_MARKETING_SKILLS_DIR;
+  if (override) {
+    return override.startsWith('~')
+      ? path.join(os.homedir(), override.slice(1))
+      : path.resolve(override);
+  }
+  let dir = process.cwd();
+  while (true) {
+    const candidate = path.join(dir, '.ai-marketing-skills');
+    if (fs.existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.join(os.homedir(), '.ai-marketing-skills');
+}
+
+const DATA_DIR = resolveDataDir();
 
 // Load .env for LINKEDIN_QUEUE_PATH override
 const envFile = path.join(DATA_DIR, '.env');

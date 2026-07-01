@@ -7,7 +7,9 @@ Generate on-brand LinkedIn post drafts and add them to the queue for review befo
 
 ## Setup
 
-Skill data (credentials, brand voice, queue) lives in `~/.ai-marketing-skills/`, not inside this skill folder — see the repo README for setup. Before first use, copy `brand-voice-template.md` to `~/.ai-marketing-skills/brand-voice.md` and fill it in with your own voice, beliefs, hard rules, and CTA platform. This skill will not produce on-brand output without it.
+Skill data (credentials, brand voice, queue) lives in a `.ai-marketing-skills/` data directory, **not** inside this skill folder — see the repo README for setup. The scripts resolve that directory in this order: the `AI_MARKETING_SKILLS_DIR` env var, then the nearest `.ai-marketing-skills/` found walking up from the working directory (project-local install), then `~/.ai-marketing-skills/` in your home directory (default). Before first use, copy `brand-voice-template.md` to `<data-dir>/brand-voice.md` and fill it in with your own voice, beliefs, hard rules, and CTA platform. This skill will not produce on-brand output without it.
+
+This skill works whether it is installed globally in `~/.claude/skills/` or locally in a project's `.claude/skills/`. Do not assume a fixed install path.
 
 ## Usage
 
@@ -69,7 +71,7 @@ The exact CTA wording and which platform to point to should come from the user's
 
 ## Step 4 — Apply Brand Voice (always)
 
-Read `~/.ai-marketing-skills/brand-voice.md` before generating. This file defines the user's voice, core beliefs, sentence rhythm, post structure preferences, and hard rules (banned phrases, hashtag limits, length limits). Apply it exactly — do not fall back on generic marketing copywriting patterns.
+Read `brand-voice.md` from the resolved data directory (see Setup) before generating. This file defines the user's voice, core beliefs, sentence rhythm, post structure preferences, and hard rules (banned phrases, hashtag limits, length limits). Apply it exactly — do not fall back on generic marketing copywriting patterns.
 
 If that file doesn't exist yet, stop and tell the user to create it from `brand-voice-template.md` (in the repo) first.
 
@@ -106,9 +108,9 @@ If any answer is no, rewrite before showing.
 
 ## Step 7 — Save to Queue (on approval)
 
-Once the user approves, run:
+Once the user approves, run the `linkedin-create-post.js` script that sits in **this skill's own directory** (the same folder as this SKILL.md — resolve its actual path from wherever this skill is installed; do not assume `~/.claude/skills/`):
 ```
-node ~/.claude/skills/linkedin-create-post/linkedin-create-post.js \
+node <this-skill-dir>/linkedin-create-post.js \
   --topic "<topic>" \
   --type "<content-type>" \
   --content "<final approved post text including hashtags>"
