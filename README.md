@@ -1,0 +1,87 @@
+# ai-marketing-skills
+
+Two Claude Code skills for running a LinkedIn content pipeline: draft posts in your own brand voice, queue them for review, and publish via the LinkedIn API — without a scheduling tool or a developer.
+
+- **linkedin-create-post** — generates on-brand post drafts and adds them to a local queue
+- **linkedin-post** — reviews the queue and publishes an approved post to LinkedIn
+
+## Why this exists
+
+Native LinkedIn scheduling and most third-party tools either cost money, lock you into their editor, or don't let an AI assistant draft in your actual voice. This is a minimal, file-based alternative: a JSON queue, two Node scripts with no dependencies, and two Claude Code skills that drive them.
+
+## Prerequisites
+
+- [Claude Code](https://claude.com/claude-code)
+- Node.js 16+
+- A LinkedIn Developer app with the `w_member_social` scope and an access token for your account
+
+### Getting a LinkedIn access token
+
+1. Create an app at the [LinkedIn Developer Portal](https://www.linkedin.com/developers/apps) and request the `w_member_social` product/scope.
+2. Generate an access token via LinkedIn's OAuth flow (see their [Getting Access](https://learn.microsoft.com/en-us/linkedin/marketing/getting-access) docs — search for the ugcPosts token flow).
+3. Get your member URN — it looks like `urn:li:person:XXXXXXXXXX`. You can retrieve it via the `/v2/me` endpoint using your token.
+
+**Note:** this project posts via `/v2/ugcPosts`. Some LinkedIn developer accounts don't have access to the newer versioned `/rest/posts` API even with the right scopes — if you hit permission errors there, `/v2/ugcPosts` is the reliable fallback, which is what's implemented here.
+
+Tokens typically expire after 60 days. When publishing starts failing with a 401, generate a new token and update `.env`.
+
+## Setup
+
+1. Clone this repo:
+   ```
+   git clone <this-repo-url> ai-marketing-skills
+   cd ai-marketing-skills
+   ```
+
+2. Set up credentials:
+   ```
+   cp .env.example scripts/.env
+   ```
+   Fill in `LINKEDIN_ACCESS_TOKEN` and `LINKEDIN_MEMBER_URN`.
+
+3. Set up your brand voice:
+   ```
+   cp brand-voice-template.md brand-voice.md
+   ```
+   Fill in every section — the `linkedin-create-post` skill will refuse to generate posts without it.
+
+4. Install the skills. Copy (or symlink) both files from `skills/` into your Claude Code skills directory (`~/.claude/skills/`), then open each and replace every `<REPO_PATH>` placeholder with the absolute path where you cloned this repo.
+
+## Usage
+
+In Claude Code:
+
+```
+/linkedin-create-post "topic you want to write about"
+```
+
+Walks through content type, format, and drafting, then adds the approved post to the queue.
+
+```
+/linkedin-post
+```
+
+Shows the queue, lets you pick a post, and publishes it to LinkedIn.
+
+You can also drive the scripts directly:
+
+```
+node scripts/linkedin-queue.js list
+node scripts/linkedin-post.js --next
+```
+
+## How it works
+
+- Drafts are stored in `scripts/.linkedin_queue.json` (git-ignored) with a status (`approved` / `published`), so you always review before anything goes live.
+- `linkedin-create-post.js` and `linkedin-queue.js` share logic via a direct module import — no shell subprocess is used for adding posts, which avoids passing user-authored content through a shell command.
+- `linkedin-post.js` posts to LinkedIn's `/v2/ugcPosts` endpoint and marks the queue entry as published on success.
+
+## What's not included
+
+- Scheduling (LinkedIn's native `scheduledPublishTime` isn't supported on `/v2/ugcPosts`) — this queue is designed for manual "pick and publish," not autopilot.
+- Image/media attachments.
+- Tagging other LinkedIn members (requires resolving their person URN).
+
+## License
+
+MIT — see [LICENSE](LICENSE).
